@@ -26,7 +26,18 @@ namespace Lucas_The_Tavern_Order_Management_System.Controllers
             _config = config;
             _db = db;
         }
+private string GetGuestSessionId()
+{
+    var sessionId = HttpContext.Session.GetString("GuestSessionId");
 
+    if (string.IsNullOrEmpty(sessionId))
+    {
+        sessionId = Guid.NewGuid().ToString();
+        HttpContext.Session.SetString("GuestSessionId", sessionId);
+    }
+
+    return sessionId;
+}
         public IActionResult Index()
         {
             return View();
@@ -39,7 +50,11 @@ namespace Lucas_The_Tavern_Order_Management_System.Controllers
             if (!ModelState.IsValid || model.PaymentMethod != "QRPH")
                 return RedirectToAction("Checkout", "Cart");
 
-            var cartItems = await _db.CartItems.ToListAsync();
+            var sessionId = GetGuestSessionId();
+
+var cartItems = await _db.CartItems
+    .Where(item => item.SessionId == sessionId)
+    .ToListAsync();
 
             if (!cartItems.Any())
             {
@@ -65,16 +80,24 @@ namespace Lucas_The_Tavern_Order_Management_System.Controllers
 
             var reference = "LXR-" + Guid.NewGuid().ToString("N");
 
-            var order = new Order
-            {
-                Name = model.Name.Trim(),
-                PaymentMethod = "QRPH",
-                OrderNumber = reference,
-                OrderDate = DateTime.Now,
-                TotalAmount = amount,
-                PaymentStatus = "Pending",
-                MayaRequestReference = reference
-            };
+           var order = new Order
+{
+    Name = model.Name.Trim(),
+    PaymentMethod = "QRPH",
+    OrderNumber = reference,
+    OrderDate = DateTime.Now,
+    TotalAmount = amount,
+    PaymentStatus = "Pending",
+    MayaRequestReference = reference,
+
+    OrderItems = cartItems.Select(item => new OrderItem
+    {
+        MenuItemID = item.MenuItemID,
+        MenuItemName = item.MenuItemName,
+        Price = item.Price,
+        Quantity = item.Quantity
+    }).ToList()
+};
 
             _db.Orders.Add(order);
             await _db.SaveChangesAsync();
@@ -152,8 +175,9 @@ var request = new MayaCheckout
         [HttpGet]
         public async Task<IActionResult> Success(int orderId)
         {
-            var order = await _db.Orders.FirstOrDefaultAsync(o => o.Id == orderId);
-
+            var order = await _db.Orders
+    .Include(o => o.OrderItems)
+    .FirstOrDefaultAsync(o => o.Id == orderId);
             if (order == null || string.IsNullOrWhiteSpace(order.MayaCheckoutId))
             {
                 ViewBag.Error = "We could not find your payment.";
@@ -205,18 +229,22 @@ else if (root.TryGetProperty("status", out var statusElement))
     paymentStatus = statusElement.GetString() ?? "";
 }
 
-                if (paymentStatus == "PAYMENT_SUCCESS")
-                {
-                    order.PaymentStatus = "Paid";
+               if (paymentStatus == "PAYMENT_SUCCESS")
+{
+    order.PaymentStatus = "Paid";
 
-                    
-                    var cartItems = await _db.CartItems.ToListAsync();
-                    _db.CartItems.RemoveRange(cartItems);
+    var sessionId = GetGuestSessionId();
 
-                    await _db.SaveChangesAsync();
+    var cartItems = await _db.CartItems
+        .Where(item => item.SessionId == sessionId)
+        .ToListAsync();
 
-                 return View("ThankYou", order);
-                }
+    _db.CartItems.RemoveRange(cartItems);
+
+    await _db.SaveChangesAsync();
+
+    return View("ThankYou", order);
+}
                 else if (paymentStatus == "PAYMENT_FAILED" ||
                          paymentStatus == "PAYMENT_EXPIRED" ||
                          paymentStatus == "PAYMENT_CANCELLED")

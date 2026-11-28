@@ -4,6 +4,8 @@ public class CartItem
 {
     public int ID { get; set; }
 
+public string SessionId { get; set; } = string.Empty;
+
     public int MenuItemID { get; set; }
 
     public string MenuItemName { get; set; } = string.Empty;

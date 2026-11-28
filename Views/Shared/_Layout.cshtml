@@ -52,10 +52,21 @@
 
                     
 
-                        <li class="nav-item">
-                            <a class="nav-link text-white"
-                               asp-controller="Payment" asp-action="Index">Payment</a>
-                        </li>
+                       <li class="nav-item">
+    <a class="nav-link text-white"
+       asp-controller="Payment" asp-action="Index">Payment</a>
+</li>
+
+@if (User.IsInRole("Admin"))
+{
+    <li class="nav-item">
+        <a class="nav-link text-white"
+           asp-controller="Orders"
+           asp-action="Index">Orders</a>
+    </li>
+}
+
+<partial name="_LoginPartial" />
                     </ul>
 
                 

@@ -20,16 +20,21 @@
 
 
     <div class="mb-3">
+
+    @if (User.IsInRole("Admin"))
+    {
         <a asp-action="Create" class="btn btn-success">
             + Add New Menu Item
         </a>
+    }
 
-        <a asp-controller="Cart"
-           asp-action="Index"
-           class="btn btn-primary">
-            View Cart
-        </a>
-    </div>
+    <a asp-controller="Cart"
+       asp-action="Index"
+       class="btn btn-primary">
+        View Cart
+    </a>
+
+</div>
 <div class="mb-3">
     <input type="text"
            id="searchMenu"
@@ -107,16 +112,22 @@
 
                         <div class="d-flex justify-content-between">
 
-                            <a asp-action="Edit" asp-route-id="@item.Id"
-   class="btn btn-navy btn-sm">Edit</a>
+    @if (User.IsInRole("Admin"))
+    {
+        <a asp-action="Edit" asp-route-id="@item.Id"
+           class="btn btn-navy btn-sm">Edit</a>
+    }
 
-<a asp-action="Details" asp-route-id="@item.Id"
-   class="btn btn-navy btn-sm">Details</a>
+    <a asp-action="Details" asp-route-id="@item.Id"
+       class="btn btn-navy btn-sm">Details</a>
 
-<a asp-action="Delete" asp-route-id="@item.Id"
-   class="btn btn-danger btn-sm">Delete</a>
+    @if (User.IsInRole("Admin"))
+    {
+        <a asp-action="Delete" asp-route-id="@item.Id"
+           class="btn btn-danger btn-sm">Delete</a>
+    }
 
-                        </div>
+</div>
 
                     </div>
                 </div>

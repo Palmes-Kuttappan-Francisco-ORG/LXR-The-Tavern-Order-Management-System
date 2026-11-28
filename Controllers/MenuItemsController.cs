@@ -10,6 +10,7 @@ using LXR_The_Tavern_Order_Management_System.Models;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using System.IO;
+using Microsoft.AspNetCore.Authorization;
 
 namespace LXR_The_Tavern_Order_Management_System.Controllers
 {
@@ -48,18 +49,17 @@ private readonly IWebHostEnvironment _environment;
             return View(menuItem);
         }
 
-        // GET: MenuItems/Create
-        public IActionResult Create()
-        {
-            return View();
-        }
+       
+     [Authorize(Roles = "Admin")]
+public IActionResult Create()
+{
+    return View();
+}
 
-        // POST: MenuItems/Create
-        // To protect from overposting attacks, enable the specific properties you want to bind to.
-        // For more details, see http://go.microsoft.com/fwlink/?LinkId=317598.
-      // POST: MenuItems/Create
+       
 [HttpPost]
 [ValidateAntiForgeryToken]
+[Authorize(Roles = "Admin")]
 public async Task<IActionResult> Create(
     [Bind("Id,Name,Description,Price,Category,IsAvailable")] MenuItem menuItem,
     IFormFile? imageFile)
@@ -103,8 +103,9 @@ public async Task<IActionResult> Create(
     return RedirectToAction(nameof(Index));
 }
 
-        // GET: MenuItems/Edit/5
-        public async Task<IActionResult> Edit(int? id)
+        
+        [Authorize(Roles = "Admin")]
+public async Task<IActionResult> Edit(int? id)
         {
             if (id == null)
             {
@@ -119,11 +120,9 @@ public async Task<IActionResult> Create(
             return View(menuItem);
         }
 
-        // POST: MenuItems/Edit/5
-        // To protect from overposting attacks, enable the specific properties you want to bind to.
-        // For more details, see http://go.microsoft.com/fwlink/?LinkId=317598.
-      [HttpPost]
+[HttpPost]
 [ValidateAntiForgeryToken]
+[Authorize(Roles = "Admin")]
 public async Task<IActionResult> Edit(
     int id,
     [Bind("Id,Name,Description,Price,Category,IsAvailable")] MenuItem menuItem,
@@ -185,42 +184,46 @@ public async Task<IActionResult> Edit(
     return RedirectToAction(nameof(Index));
 }
 
-        // GET: MenuItems/Delete/5
-        public async Task<IActionResult> Delete(int? id)
-        {
-            if (id == null)
-            {
-                return NotFound();
-            }
+       // GET: MenuItems/Delete/5
+[Authorize(Roles = "Admin")]
+public async Task<IActionResult> Delete(int? id)
+{
+    if (id == null)
+    {
+        return NotFound();
+    }
 
-            var menuItem = await _context.MenuItems
-                .FirstOrDefaultAsync(m => m.Id == id);
-            if (menuItem == null)
-            {
-                return NotFound();
-            }
+    var menuItem = await _context.MenuItems
+        .FirstOrDefaultAsync(m => m.Id == id);
 
-            return View(menuItem);
-        }
+    if (menuItem == null)
+    {
+        return NotFound();
+    }
 
-        // POST: MenuItems/Delete/5
-        [HttpPost, ActionName("Delete")]
-        [ValidateAntiForgeryToken]
-        public async Task<IActionResult> DeleteConfirmed(int id)
-        {
-            var menuItem = await _context.MenuItems.FindAsync(id);
-            if (menuItem != null)
-            {
-                _context.MenuItems.Remove(menuItem);
-            }
+    return View(menuItem);
+}
 
-            await _context.SaveChangesAsync();
-            return RedirectToAction(nameof(Index));
-        }
+// POST: MenuItems/Delete/5
+[HttpPost, ActionName("Delete")]
+[ValidateAntiForgeryToken]
+[Authorize(Roles = "Admin")]
+public async Task<IActionResult> DeleteConfirmed(int id)
+{
+    var menuItem = await _context.MenuItems.FindAsync(id);
 
-        private bool MenuItemExists(int id)
-        {
-            return _context.MenuItems.Any(e => e.Id == id);
-        }
+    if (menuItem != null)
+    {
+        _context.MenuItems.Remove(menuItem);
+    }
+
+    await _context.SaveChangesAsync();
+    return RedirectToAction(nameof(Index));
+}
+
+private bool MenuItemExists(int id)
+{
+    return _context.MenuItems.Any(e => e.Id == id);
+}
     }
 }

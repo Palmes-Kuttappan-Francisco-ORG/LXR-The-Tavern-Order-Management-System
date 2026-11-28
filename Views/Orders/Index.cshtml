@@ -25,7 +25,9 @@
                     <tr>
                         <th>Order Number</th>
                         <th>Customer Name</th>
+                        <th>Ordered Items</th>
                         <th>Payment Method</th>
+                        <th>Payment Status</th>
                         <th>Order Date</th>
                         <th>Total Amount</th>
                         <th>Action</th>
@@ -43,7 +45,29 @@
 
                             <td>@order.Name</td>
 
+                            <td>
+    @foreach (var item in order.OrderItems)
+    {
+        <div>
+            @item.MenuItemName (x@(item.Quantity))
+        </div>
+    }
+</td>
+
                             <td>@order.PaymentMethod</td>
+
+                            <td>
+    @if (order.PaymentStatus == "Paid")
+    {
+        <span class="badge bg-success">Paid</span>
+    }
+    else
+    {
+        <span class="badge bg-warning text-dark">
+            @order.PaymentStatus
+        </span>
+    }
+</td>
 
                             <td>
                                 @order.OrderDate.ToString("MMM dd, yyyy hh:mm tt")

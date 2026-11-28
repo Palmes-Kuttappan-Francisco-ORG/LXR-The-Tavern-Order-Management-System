@@ -1,5 +1,7 @@
 
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Http;
+using Microsoft.EntityFrameworkCore;
 using LXR_The_Tavern_Order_Management_System.Data;
 using LXR_The_Tavern_Order_Management_System.Models;
 
@@ -14,28 +16,50 @@ namespace LXR_The_Tavern_Order_Management_System.Controllers
             _db = db;
         }
 
+        private string GetGuestSessionId()
+        {
+            var sessionId = HttpContext.Session.GetString("GuestSessionId");
+
+            if (string.IsNullOrEmpty(sessionId))
+            {
+                sessionId = Guid.NewGuid().ToString();
+                HttpContext.Session.SetString("GuestSessionId", sessionId);
+            }
+
+            return sessionId;
+        }
+
         public IActionResult Index()
         {
-            var cartItems = _db.CartItems.ToList();
+            var sessionId = GetGuestSessionId();
+
+            var cartItems = _db.CartItems
+                .Where(c => c.SessionId == sessionId)
+                .ToList();
+
             return View(cartItems);
         }
 
-        // DISPLAY CHECKOUT FORM
         [HttpGet]
         public IActionResult Checkout()
         {
-            if (!_db.CartItems.Any())
+            var sessionId = GetGuestSessionId();
+
+            if (!_db.CartItems.Any(c => c.SessionId == sessionId))
                 return RedirectToAction("Index");
 
             return View(new CheckoutViewModel());
         }
 
-        // PROCESS CHECKOUT FORM
         [HttpPost]
         [ValidateAntiForgeryToken]
         public IActionResult Checkout(CheckoutViewModel model)
         {
-            var cartItems = _db.CartItems.ToList();
+            var sessionId = GetGuestSessionId();
+
+            var cartItems = _db.CartItems
+                .Where(c => c.SessionId == sessionId)
+                .ToList();
 
             if (!cartItems.Any())
                 return RedirectToAction("Index");
@@ -66,24 +90,30 @@ namespace LXR_The_Tavern_Order_Management_System.Controllers
             _db.CartItems.RemoveRange(cartItems);
             _db.SaveChanges();
 
-return RedirectToAction("Confirmation", "Orders", new { id = order.Id });        }
+            return RedirectToAction("Confirmation", "Orders", new { id = order.Id });
+        }
 
         [HttpPost]
         [ValidateAntiForgeryToken]
         public IActionResult Add(int menuItemId)
         {
+            var sessionId = GetGuestSessionId();
+
             var menuItem = _db.MenuItems.Find(menuItemId);
 
             if (menuItem == null || !menuItem.IsAvailable)
                 return RedirectToAction("Index", "MenuItems");
 
             var item = _db.CartItems
-                .FirstOrDefault(c => c.MenuItemID == menuItemId);
+                .FirstOrDefault(c =>
+                    c.MenuItemID == menuItemId &&
+                    c.SessionId == sessionId);
 
             if (item == null)
             {
                 _db.CartItems.Add(new CartItem
                 {
+                    SessionId = sessionId,
                     MenuItemID = menuItem.Id,
                     MenuItemName = menuItem.Name,
                     Price = menuItem.Price,
@@ -103,7 +133,10 @@ return RedirectToAction("Confirmation", "Orders", new { id = order.Id });       
         [ValidateAntiForgeryToken]
         public IActionResult UpdateQuantity(int id, int quantity)
         {
-            var item = _db.CartItems.Find(id);
+            var sessionId = GetGuestSessionId();
+
+            var item = _db.CartItems.FirstOrDefault(c =>
+                c.ID == id && c.SessionId == sessionId);
 
             if (item != null)
             {
@@ -118,7 +151,10 @@ return RedirectToAction("Confirmation", "Orders", new { id = order.Id });       
         [ValidateAntiForgeryToken]
         public IActionResult Remove(int id)
         {
-            var item = _db.CartItems.Find(id);
+            var sessionId = GetGuestSessionId();
+
+            var item = _db.CartItems.FirstOrDefault(c =>
+                c.ID == id && c.SessionId == sessionId);
 
             if (item != null)
             {
