@@ -36,25 +36,38 @@ builder.Services.AddSession(options =>
 
 var app = builder.Build();
 
-// Apply database migrations before using Identity.
 using (var scope = app.Services.CreateScope())
 {
     var services = scope.ServiceProvider;
 
-    var dbContext = services.GetRequiredService<ApplicationDbContext>();
+    var dbContext =
+        services.GetRequiredService<ApplicationDbContext>();
 
     await dbContext.Database.MigrateAsync();
 
-    var roleManager = services.GetRequiredService<RoleManager<IdentityRole>>();
-    var userManager = services.GetRequiredService<UserManager<IdentityUser>>();
+    var roleManager =
+        services.GetRequiredService<RoleManager<IdentityRole>>();
+
+    var userManager =
+        services.GetRequiredService<UserManager<IdentityUser>>();
 
     if (!await roleManager.RoleExistsAsync("Admin"))
     {
-        await roleManager.CreateAsync(new IdentityRole("Admin"));
+        var roleResult =
+            await roleManager.CreateAsync(new IdentityRole("Admin"));
+
+        if (!roleResult.Succeeded)
+        {
+            throw new Exception(string.Join("; ",
+                roleResult.Errors.Select(e => e.Description)));
+        }
     }
 
     var adminEmail = "admin@lxrtavern.com";
-    var adminPassword = builder.Configuration["AdminAccount:Password"];
+
+
+    var adminPassword =
+        builder.Configuration["AdminAccount:Password"];
 
     if (string.IsNullOrWhiteSpace(adminPassword))
     {
@@ -62,7 +75,9 @@ using (var scope = app.Services.CreateScope())
             "AdminAccount:Password is not configured.");
     }
 
-    var adminUser = await userManager.FindByEmailAsync(adminEmail);
+
+    var adminUser =
+        await userManager.FindByEmailAsync(adminEmail);
 
     if (adminUser == null)
     {
@@ -73,23 +88,46 @@ using (var scope = app.Services.CreateScope())
             EmailConfirmed = true
         };
 
-        var result = await userManager.CreateAsync(adminUser, adminPassword);
+        var createResult =
+            await userManager.CreateAsync(adminUser, adminPassword);
 
-        if (!result.Succeeded)
+        if (!createResult.Succeeded)
         {
             throw new Exception(string.Join("; ",
-                result.Errors.Select(e => e.Description)));
+                createResult.Errors.Select(e => e.Description)));
+        }
+    }
+
+    var resetAdminPassword =
+        builder.Configuration.GetValue<bool>(
+            "AdminAccount:ResetPassword");
+
+    if (resetAdminPassword)
+    {
+        var resetToken =
+            await userManager.GeneratePasswordResetTokenAsync(adminUser);
+
+        var resetResult = await userManager.ResetPasswordAsync(
+            adminUser,
+            resetToken,
+            adminPassword);
+
+        if (!resetResult.Succeeded)
+        {
+            throw new Exception(string.Join("; ",
+                resetResult.Errors.Select(e => e.Description)));
         }
     }
 
     if (!await userManager.IsInRoleAsync(adminUser, "Admin"))
     {
-        var result = await userManager.AddToRoleAsync(adminUser, "Admin");
+        var roleResult =
+            await userManager.AddToRoleAsync(adminUser, "Admin");
 
-        if (!result.Succeeded)
+        if (!roleResult.Succeeded)
         {
             throw new Exception(string.Join("; ",
-                result.Errors.Select(e => e.Description)));
+                roleResult.Errors.Select(e => e.Description)));
         }
     }
 }
